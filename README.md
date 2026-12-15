@@ -71,6 +71,7 @@ Switch engines from the HOME page — settings apply automatically.
 
 ## Support & Community
 
+- 💳 **Donate / Support:** https://www.paypal.com/ncp/payment/H28FSQNP2EUA4 — *Pay what you can, every bit fuels the next update*
 - **GitHub:**    https://github.com/djoo92
 - **Facebook:**  https://facebook.com/DjooDz92
 - **YouTube:**   https://youtube.com/@Djoo_Dz_93

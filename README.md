@@ -24,13 +24,16 @@ just press **PLAY**.
 
 | Engine | Build            | Role                              |
 |--------|------------------|-----------------------------------|
-| E1     | v0.8.8 stable    | **Default** — proven world entry  |
+| E1     | v0.8.8 stable    | Fallback / stability comparison  |
 | D2     | OldWolf          | Alternate D3D12 engine            |
-| T3     | Joudzad / LMScenova (Vulkan) | Strongest on Polaris |
+| T3     | LMScenova (Vulkan) | Preferred when installed (best result in the user's recorded comparison) |
 | E1X    | v0.8.9 experimental | Diagnostics / regression only  |
 
-Switch engines from the HOME page — settings apply automatically.
-E1X is marked in red: use it only for testing, it is a known-crash build.
+T3 is selected by default when its engine files are installed, based on the
+recorded local comparison (~11 FPS versus ~7–10 FPS on E1). This is a local,
+non-standardized observation, not a promise or a general benchmark. If T3 is
+missing, the launcher selects an installed alternative (E1 first when present).
+Use the HOME page to change engines; E1X remains experimental and may crash.
 
 ---
 
@@ -49,7 +52,9 @@ the preset only if frame pacing remains stable. Actual FPS and smoothness depend
 on the full PC configuration, engine build, drivers, thermals and game scene;
 the presets do not guarantee a specific FPS.
 
-Frame generation (FSR 2x) is applied automatically when enabled.
+Frame generation can be toggled in the launcher and uses a conservative 2x mode
+where supported. Generated/presented FPS is not the same as the game's native
+render FPS; frame generation cannot fix low input responsiveness or stutter.
 
 ---
 

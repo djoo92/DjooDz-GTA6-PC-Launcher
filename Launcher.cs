@@ -19,6 +19,7 @@ namespace DjooDz
     class Emulator
     {
         public string Name, ExePath, WorkDir, Args, DataDir, CacheDir, Tag, Url, EngineDir, LegacyDir, GameExe;
+        public string Sha256;
         public string[] ExeCandidates;
         public bool DirectLaunch;
     }
@@ -190,7 +191,7 @@ namespace DjooDz
 
         static Emulator[] Emulators()
         {
-            // E1 = stable v0.8.8 (proven world entry); E1X = experimental v0.8.9 (crash bisect)
+            // E1 = stable v0.8.8 fallback; E1X = experimental v0.8.9 (diagnostics only).
             string dz1 = FirstExistingDir(Path.Combine(BundledRoot, "e1-v0.8.8-stable"), Path.Combine(EnginesRoot, "e1-v0.8.8-stable"),
                                           Path.Combine(BundledRoot, "e1"), Path.Combine(EnginesRoot, "e1"));
             string dz1x = FirstExistingDir(Path.Combine(BundledRoot, "e1"), Path.Combine(EnginesRoot, "e1"));
@@ -200,6 +201,7 @@ namespace DjooDz
             var e1 = new Emulator {
                 Name = "DJOO E1", Tag = "e1", EngineDir = dz1,
                 Url = "https://github.com/cgz12345/vodka-legacy/releases/download/v0.8.8/vodka-nomesh-v0.8.8-win64.zip",
+                Sha256 = "5bae52410780a4f5446ac9d705e174f38271b0d4c90e0e66b4303fff6812b8cd",
                 Args = "run --execute --console series-s \"E:\\GTA VI\\game_scarlett_master.exe\"",
                 DirectLaunch = true,
                 ExeCandidates = new[] { "runtime.exe", "vodka.exe" },
@@ -221,6 +223,7 @@ namespace DjooDz
             var e3 = new Emulator {
                 Name = "DJOO T3", Tag = "t3", EngineDir = dz3,
                 Url = "https://github.com/mateuspserra/LMScenova-Larp/releases/download/v1.2.0/LMScenova-Larp-1.2.0.zip",
+                Sha256 = "109d4f83521217d02dfaa8799101fa90233ee21bcff4bbd6fdf8e7322e14fb3d",
                 Args = "run --execute --console series-s \"E:\\GTA VI\\game_scarlett_master.exe\"",
                 DirectLaunch = true,
                 ExeCandidates = new[] { "runtime.exe", "Scenova-Larp.exe", "LMScenova-Larp.exe" },
@@ -911,8 +914,21 @@ namespace DjooDz
 
         void AutoSelectEmulator()
         {
-            SelectEmulator(0);
+            // The user's recorded comparison favored T3 (~11 FPS vs. 7–10 on E1).
+            // Prefer it when installed; fall back to E1 rather than silently downloading
+            // or assuming that community benchmarks predict this PC's performance.
+            int preferred = File.Exists(emus[2].ExePath) ? 2 : 0;
+            if (!File.Exists(emus[preferred].ExePath))
+            {
+                // Never auto-pick E1X: it is an experimental/diagnostic build.
+                int installed = Array.FindIndex(emus, 0, 3, em => File.Exists(em.ExePath));
+                if (installed >= 0) preferred = installed;
+            }
+            SelectEmulator(preferred);
             txtVersion.Text = "v0.3.0";
+            UiLog(preferred == 2
+                ? "Default engine T3 selected (previous user-reported comparison; performance may vary)"
+                : "Default engine selected from installed engines; T3 was not available locally");
         }
 
         void SelectEmulator(int i)
@@ -1001,6 +1017,18 @@ namespace DjooDz
             catch { }
         }
 
+        static void VerifyArchiveHash(string archivePath, string expectedSha256)
+        {
+            if (string.IsNullOrWhiteSpace(expectedSha256)) return;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            using (var stream = File.OpenRead(archivePath))
+            {
+                string actual = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+                if (!string.Equals(actual, expectedSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("SHA-256 check failed; the engine archive was not installed.");
+            }
+        }
+
         void DownloadEngine(int idx)
         {
             var e = emus[idx];
@@ -1026,6 +1054,7 @@ namespace DjooDz
                         };
                         wc.DownloadFile(e.Url, zip);
                     }
+                    VerifyArchiveHash(zip, e.Sha256);
                     ZipFile.ExtractToDirectory(zip, e.EngineDir);
                     File.Delete(zip);
                     CleanupEngine(e);

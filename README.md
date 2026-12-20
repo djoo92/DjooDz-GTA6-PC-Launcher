@@ -24,13 +24,16 @@ just press **PLAY**.
 
 | Engine | Build            | Role                              |
 |--------|------------------|-----------------------------------|
-| E1     | v0.8.8 stable    | **Default** — proven world entry  |
+| E1     | v0.8.8 stable    | Fallback / stability comparison  |
 | D2     | OldWolf          | Alternate D3D12 engine            |
-| T3     | Joudzad / LMScenova (Vulkan) | Strongest on Polaris |
+| T3     | LMScenova (Vulkan) | Preferred when installed (best result in the user's recorded comparison) |
 | E1X    | v0.8.9 experimental | Diagnostics / regression only  |
 
-Switch engines from the HOME page — settings apply automatically.
-E1X is marked in red: use it only for testing, it is a known-crash build.
+T3 is selected by default when its engine files are installed, based on the
+recorded local comparison (~11 FPS versus ~7–10 FPS on E1). This is a local,
+non-standardized observation, not a promise or a general benchmark. If T3 is
+missing, the launcher selects an installed alternative (E1 first when present).
+Use the HOME page to change engines; E1X remains experimental and may crash.
 
 ---
 
@@ -39,12 +42,19 @@ E1X is marked in red: use it only for testing, it is a known-crash build.
 All presets render at **1280×720** with FSR — the realistic ceiling for
 Polaris-class GPUs:
 
-- **FAST** — ~18–24 FPS presented · draw 45% · crowd/traffic 30% · stream 2304
-- **BALANCED** — ~12–16 FPS presented · draw 50% · crowd/traffic 35% · stream 2560
-- **QUALITY** — ~9–12 FPS presented · draw 75% · crowd/traffic 60%
-- **POTATO** — maximum FPS · draw 35% · crowd/traffic 20% · stream 2048
+- **FAST** — lowest workload · draw 45% · crowd/traffic 30% · stream 2304
+- **BALANCED** — middle ground · draw 50% · crowd/traffic 35% · stream 2560
+- **QUALITY** — higher detail · draw 75% · crowd/traffic 60%
+- **POTATO** — most aggressive workload reduction · draw 35% · crowd/traffic 20% · stream 2048
 
-Frame generation (FSR 2x) is applied automatically when enabled.
+The default is POTATO for the RX 580 2048SP / single-digit-FPS baseline. Raise
+the preset only if frame pacing remains stable. Actual FPS and smoothness depend
+on the full PC configuration, engine build, drivers, thermals and game scene;
+the presets do not guarantee a specific FPS.
+
+Frame generation can be toggled in the launcher and uses a conservative 2x mode
+where supported. Generated/presented FPS is not the same as the game's native
+render FPS; frame generation cannot fix low input responsiveness or stutter.
 
 ---
 
@@ -61,7 +71,9 @@ Frame generation (FSR 2x) is applied automatically when enabled.
 
 1. Extract the `DjooDz` folder anywhere.
 2. Run `DjooDz.exe`.
-3. Pick an engine + preset, press **PLAY**.
+3. Keep the game at `C:\GTA VI` (preferred) or `E:\GTA VI`; the launcher checks
+   those locations and uses C: first so a moved SSD copy is preferred.
+4. Pick an engine + preset, press **PLAY**.
 
 > Engines ship inside the package (`engines\`). No downloads needed.
 
@@ -71,7 +83,7 @@ Frame generation (FSR 2x) is applied automatically when enabled.
 
 - **Live Session Monitor** — real-time FPS, VRAM usage, pipeline cache,
   hitch warnings
-- **AUTO-PILOT** — drops to FAST preset automatically when FPS is critical
+- **Performance guidance** — recommends a lower preset or storage/thermal checks when FPS stays critical; settings are not changed mid-session
 - **VRAM governor** — warns when card memory exceeds safe headroom
 - **Crash forensics** — every non-zero exit auto-saves a report to
   `%LOCALAPPDATA%\djoodz\crashes\<timestamp>-<engine>\` containing the

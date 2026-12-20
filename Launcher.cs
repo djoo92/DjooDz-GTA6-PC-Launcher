@@ -19,6 +19,7 @@ namespace DjooDz
     class Emulator
     {
         public string Name, ExePath, WorkDir, Args, DataDir, CacheDir, Tag, Url, EngineDir, LegacyDir, GameExe;
+        public string Sha256;
         public string[] ExeCandidates;
         public bool DirectLaunch;
     }
@@ -160,6 +161,8 @@ namespace DjooDz
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DjooDz", "engines");
         static readonly string BundledRoot = Path.Combine(
             AppDomain.CurrentDomain.BaseDirectory, "engines");
+        static string ResolvedGameDir = @"E:\GTA VI";
+        static string GamePathFile => Path.Combine(LocalDjooDir, "game-path.txt");
 
         static string FirstExistingDir(params string[] dirs)
         {
@@ -188,7 +191,7 @@ namespace DjooDz
 
         static Emulator[] Emulators()
         {
-            // E1 = stable v0.8.8 (proven world entry); E1X = experimental v0.8.9 (crash bisect)
+            // E1 = stable v0.8.8 fallback; E1X = experimental v0.8.9 (diagnostics only).
             string dz1 = FirstExistingDir(Path.Combine(BundledRoot, "e1-v0.8.8-stable"), Path.Combine(EnginesRoot, "e1-v0.8.8-stable"),
                                           Path.Combine(BundledRoot, "e1"), Path.Combine(EnginesRoot, "e1"));
             string dz1x = FirstExistingDir(Path.Combine(BundledRoot, "e1"), Path.Combine(EnginesRoot, "e1"));
@@ -198,6 +201,7 @@ namespace DjooDz
             var e1 = new Emulator {
                 Name = "DJOO E1", Tag = "e1", EngineDir = dz1,
                 Url = "https://github.com/cgz12345/vodka-legacy/releases/download/v0.8.8/vodka-nomesh-v0.8.8-win64.zip",
+                Sha256 = "5bae52410780a4f5446ac9d705e174f38271b0d4c90e0e66b4303fff6812b8cd",
                 Args = "run --execute --console series-s \"E:\\GTA VI\\game_scarlett_master.exe\"",
                 DirectLaunch = true,
                 ExeCandidates = new[] { "runtime.exe", "vodka.exe" },
@@ -219,24 +223,40 @@ namespace DjooDz
             var e3 = new Emulator {
                 Name = "DJOO T3", Tag = "t3", EngineDir = dz3,
                 Url = "https://github.com/mateuspserra/LMScenova-Larp/releases/download/v1.2.0/LMScenova-Larp-1.2.0.zip",
+                Sha256 = "109d4f83521217d02dfaa8799101fa90233ee21bcff4bbd6fdf8e7322e14fb3d",
                 Args = "run --execute --console series-s \"E:\\GTA VI\\game_scarlett_master.exe\"",
                 DirectLaunch = true,
                 ExeCandidates = new[] { "runtime.exe", "Scenova-Larp.exe", "LMScenova-Larp.exe" },
             };
 
-            // Validate game path with fallback
-            string gamePath = @"E:\GTA VI";
-            string gameExe = Path.Combine(gamePath, "game_scarlett_master.exe");
-            if (!File.Exists(gameExe))
+            // Prefer C:\GTA VI so a moved SSD copy wins over an old HDD copy on E:.
+            var gameDirs = new List<string>();
+            try
             {
-                gamePath = Path.Combine(Base2026, "GTA VI");
-                gameExe = Path.Combine(gamePath, "game_scarlett_master.exe");
-                if (!File.Exists(gameExe))
+                if (File.Exists(GamePathFile))
                 {
-                    gamePath = Path.Combine(Desktop, "GTA VI");
-                    gameExe = Path.Combine(gamePath, "game_scarlett_master.exe");
+                    string savedPath = File.ReadAllText(GamePathFile).Trim();
+                    if (savedPath.Length > 0) gameDirs.Add(savedPath);
                 }
             }
+            catch { }
+            gameDirs.AddRange(new[] {
+                @"C:\GTA VI", @"E:\GTA VI",
+                Path.Combine(Base2026, "GTA VI"), Path.Combine(Desktop, "GTA VI")
+            });
+            string gamePath = gameDirs[0];
+            string gameExe = Path.Combine(gamePath, "game_scarlett_master.exe");
+            foreach (string candidate in gameDirs)
+            {
+                string candidateExe = Path.Combine(candidate, "game_scarlett_master.exe");
+                if (File.Exists(candidateExe))
+                {
+                    gamePath = candidate;
+                    gameExe = candidateExe;
+                    break;
+                }
+            }
+            ResolvedGameDir = gamePath;
 
             // Update args with validated path
             string validatedArgs = $"run --execute --console series-s \"{gameExe}\"";
@@ -321,7 +341,8 @@ namespace DjooDz
         ProgressBar vramBar;
         FrameworkElement pageHome, pageSettings, pageAbout;
         Button btnNavHome, btnNavSettings, btnNavAbout, btnConsoleS, btnConsoleX;
-        Button btnOpenEngine, btnOpenLogs, btnOpenGame, btnOverlay, btnReport, btnUpdate, btnUpdateBanner;
+        Button btnOpenEngine, btnOpenLogs, btnOpenGame, btnBrowseGame, btnOverlay, btnReport, btnUpdate, btnUpdateBanner;
+        TextBlock txtGamePath;
         Button btnBenchmark;
         CheckBox chkCloseAfterLaunch, chkMinimizeToTray;
         OverlayWindow overlay;
@@ -333,7 +354,8 @@ namespace DjooDz
         Image imgLogoAbout, imgHeroBg;
         string consoleProfile = "series-s";
         Emulator[] emus;
-        int selectedPreset = 1;
+        // RX 580 2048SP + reported single-digit FPS: start with the lowest workload.
+        int selectedPreset = 3;
         readonly List<KeyValuePair<DateTime, double>> fpsHist = new List<KeyValuePair<DateTime, double>>();
         DateTime lastFpsSample = DateTime.MinValue;
         bool autoPilotDropped;
@@ -580,7 +602,7 @@ namespace DjooDz
             LoadLogo();
             DetectSystem();
             AutoSelectEmulator();
-            SelectPreset(1);
+            SelectPreset(3);
             ShowPage(0);
             HighlightConsole();
             StartRamMonitor();
@@ -646,6 +668,10 @@ namespace DjooDz
             btnOpenEngine = (Button)win.FindName("BtnOpenEngine");
             btnOpenLogs = (Button)win.FindName("BtnOpenLogs");
             btnOpenGame = (Button)win.FindName("BtnOpenGame");
+            btnBrowseGame = (Button)win.FindName("BtnBrowseGame");
+            txtGamePath = (TextBlock)win.FindName("TxtGamePath");
+            txtGamePath.Text = ResolvedGameDir;
+            btnBrowseGame.Click += (s, e) => BrowseGameDirectory();
             btnOverlay = (Button)win.FindName("BtnOverlay");
             btnReport = (Button)win.FindName("BtnReport");
             btnBenchmark = (Button)win.FindName("BtnBenchmark");
@@ -715,7 +741,7 @@ namespace DjooDz
             btnConsoleX.Click += (s, e) => SetConsole("series-x");
             btnOpenEngine.Click += (s, e) => OpenExplorer(emus[selectedEmulator].WorkDir);
             btnOpenLogs.Click += (s, e) => OpenExplorer(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "session.log"));
-            btnOpenGame.Click += (s, e) => OpenExplorer(@"E:\GTA VI");
+            btnOpenGame.Click += (s, e) => OpenExplorer(ResolvedGameDir);
             btnOverlay.Click += (s, e) => ToggleOverlay();
             btnReport.Click += (s, e) => MakeDiagnostics();
             btnBenchmark.Click += (s, e) => RunBenchmark();
@@ -888,8 +914,21 @@ namespace DjooDz
 
         void AutoSelectEmulator()
         {
-            SelectEmulator(0);
+            // The user's recorded comparison favored T3 (~11 FPS vs. 7–10 on E1).
+            // Prefer it when installed; fall back to E1 rather than silently downloading
+            // or assuming that community benchmarks predict this PC's performance.
+            int preferred = File.Exists(emus[2].ExePath) ? 2 : 0;
+            if (!File.Exists(emus[preferred].ExePath))
+            {
+                // Never auto-pick E1X: it is an experimental/diagnostic build.
+                int installed = Array.FindIndex(emus, 0, 3, em => File.Exists(em.ExePath));
+                if (installed >= 0) preferred = installed;
+            }
+            SelectEmulator(preferred);
             txtVersion.Text = "v0.3.0";
+            UiLog(preferred == 2
+                ? "Default engine T3 selected (previous user-reported comparison; performance may vary)"
+                : "Default engine selected from installed engines; T3 was not available locally");
         }
 
         void SelectEmulator(int i)
@@ -978,6 +1017,18 @@ namespace DjooDz
             catch { }
         }
 
+        static void VerifyArchiveHash(string archivePath, string expectedSha256)
+        {
+            if (string.IsNullOrWhiteSpace(expectedSha256)) return;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            using (var stream = File.OpenRead(archivePath))
+            {
+                string actual = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+                if (!string.Equals(actual, expectedSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("SHA-256 check failed; the engine archive was not installed.");
+            }
+        }
+
         void DownloadEngine(int idx)
         {
             var e = emus[idx];
@@ -1003,6 +1054,7 @@ namespace DjooDz
                         };
                         wc.DownloadFile(e.Url, zip);
                     }
+                    VerifyArchiveHash(zip, e.Sha256);
                     ZipFile.ExtractToDirectory(zip, e.EngineDir);
                     File.Delete(zip);
                     CleanupEngine(e);
@@ -1036,6 +1088,49 @@ namespace DjooDz
                     ? Color.FromRgb(0x3C, 0xE0, 0xBD) : Color.FromRgb(0xFF, 0x7A, 0x85));
                 setEmuPath[i].Text = ok ? emus[i].ExePath : "not installed";
                 setEmuPath[i].ToolTip = emus[i].ExePath;
+            }
+        }
+
+        void BrowseGameDirectory()
+        {
+            try
+            {
+                using (var dialog = new System.Windows.Forms.FolderBrowserDialog())
+                {
+                    dialog.Description = "Select the folder containing game_scarlett_master.exe. An SSD can reduce asset-streaming hitches.";
+                    dialog.SelectedPath = ResolvedGameDir;
+                    dialog.ShowNewFolderButton = false;
+                    if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+
+                    string exe = Path.Combine(dialog.SelectedPath, "game_scarlett_master.exe");
+                    if (!File.Exists(exe))
+                    {
+                        MessageBox.Show("That folder does not contain game_scarlett_master.exe.",
+                            "Invalid game folder", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+
+                    ResolvedGameDir = Path.GetFullPath(dialog.SelectedPath);
+                    Directory.CreateDirectory(LocalDjooDir);
+                    File.WriteAllText(GamePathFile, ResolvedGameDir);
+                    string args = "run --execute --console series-s \"" + exe + "\"";
+                    foreach (var em in emus)
+                    {
+                        em.Args = args;
+                        Resolve(em, em.LegacyDir, em.ExeCandidates, em.DirectLaunch);
+                    }
+                    txtGamePath.Text = ResolvedGameDir;
+                    FillSettingsStatus();
+                    ApplyPreset();
+                    UiLog("GAME PATH set to " + ResolvedGameDir);
+                    txtStatus.Text = "Game folder updated";
+                    txtStatus.Foreground = new SolidColorBrush(Color.FromRgb(0x3C, 0xE0, 0xBD));
+                }
+            }
+            catch (Exception ex)
+            {
+                txtStatus.Text = "Could not set game folder: " + ex.Message;
+                txtStatus.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x7A, 0x85));
             }
         }
 
@@ -1141,7 +1236,7 @@ namespace DjooDz
                     FileName = em.ExePath,
                     WorkingDirectory = em.WorkDir,
                     Arguments = isD2
-                        ? "shaders --jobs 6 \"E:\\GTA VI\""
+                        ? "shaders --jobs 6 \"" + Path.GetDirectoryName(em.GameExe) + "\""
                         : "prepare-shaders --prepare-mode balanced",
                     UseShellExecute = false,
                     RedirectStandardOutput = true,
@@ -1161,7 +1256,7 @@ namespace DjooDz
                     psi.EnvironmentVariables["LARP_HOME"] = em.WorkDir;
                     psi.EnvironmentVariables["LARP_DATA_DIR"] = em.DataDir;
                     psi.EnvironmentVariables["LARP_CACHE_DIR"] = em.CacheDir;
-                    psi.EnvironmentVariables["LARP_GAME_DIR"] = @"E:\GTA VI";
+                    psi.EnvironmentVariables["LARP_GAME_DIR"] = Path.GetDirectoryName(em.GameExe);
                 }
                 var prepLog = Path.Combine(Path.GetTempPath(), "djoodz-prep-" + em.Tag + ".log");
                 prepLogPath = prepLog;
@@ -1545,10 +1640,12 @@ namespace DjooDz
                             "border=#2B2148;border-strong=#4A3A7A;fg=#F5F2FF;fg-muted=#C4BCE4;fg-subtle=#8B84A8;" +
                             "accent=#A78BFA;ok=#5EEAD4;warn=#F0B95A;danger=#FF7A85";
                         psi.EnvironmentVariables["LARP_OVERLAY_OPACITY"] = "85";
-                        // frame gen: native engine FG — MVFG 3x experiment (env wins over ini)
+                        // Frame generation: conservative native MVFG 2x setting (env wins over ini).
                         if (fgEnabled)
                         {
-                            psi.EnvironmentVariables["LARP_FRAME_GENERATION"] = "3x";
+                            // Keep the multiplier conservative on Polaris; 3x was experimental and
+                            // can worsen latency/frame pacing when native FPS is low.
+                            psi.EnvironmentVariables["LARP_FRAME_GENERATION"] = "2x";
                             psi.EnvironmentVariables["LARP_FRAME_GENERATOR"] = "mvfg";
                         }
                         else
@@ -1757,7 +1854,7 @@ namespace DjooDz
                 int i = kv.IndexOf('=');
                 psi.EnvironmentVariables["VICTORY_" + kv.Substring(0, i)] = kv.Substring(i + 1);
             }
-            psi.EnvironmentVariables["VICTORY_GAME_DIR"] = @"E:\GTA VI";
+            psi.EnvironmentVariables["VICTORY_GAME_DIR"] = Path.GetDirectoryName(emus[selectedEmulator].GameExe);
             psi.EnvironmentVariables["VICTORY_CACHE_DIR"] = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "victory", "cache");
             psi.EnvironmentVariables["VICTORY_DATA_DIR"] = Path.Combine(
@@ -1890,9 +1987,9 @@ namespace DjooDz
             Array.Sort(fps);
             double avgFps = fps.Average();
             double p99 = fps[(int)(fps.Length * 0.99)];
-            // 1% low = mean of the slowest 1% of frames
+            // fps is sorted ascending: the slowest 1% are at the start of the array.
             int slow = Math.Max(1, (int)Math.Ceiling(fps.Length * 0.01));
-            double low1 = fps.Skip(fps.Length - slow).Average();
+            double low1 = fps.Take(slow).Average();
 
             string dir = Path.Combine(LocalDjooDir, "benchmarks");
             Directory.CreateDirectory(dir);
@@ -2380,17 +2477,19 @@ namespace DjooDz
                 if (fpsHist.Count >= 10)
                 {
                     double avg = fpsHist.Average(kv => kv.Value);
-                    if (avg < 7 && selectedPreset != 0 && !autoPilotDropped)
+                    if (avg < 7 && !autoPilotDropped)
                     {
+                        // Do not rewrite game settings mid-session; recommend the next safe step.
                         autoPilotDropped = true;
-                        SelectPreset(0);
-                        txtStatus.Text = "AUTO-PILOT: FPS critical — switched to FAST preset";
+                        txtStatus.Text = selectedPreset == 3
+                            ? "LOW FPS on POTATO: investigate HDD streaming, thermals and shader compilation"
+                            : "LOW FPS: try POTATO on the next launch; current session unchanged";
                         txtStatus.Foreground = new SolidColorBrush(Color.FromRgb(0xF0,0xB9,0x5A));
                     }
-                    else if (avg > 16 && selectedPreset == 0 && !autoPilotDropped)
+                    else if (avg > 16 && (selectedPreset == 0 || selectedPreset == 3) && !autoPilotDropped)
                     {
                         autoPilotDropped = true;
-                        txtStatus.Text = "AUTO-PILOT: headroom OK — try BALANCED or QUALITY";
+                        txtStatus.Text = "FPS headroom detected — try FAST next launch if frame pacing stays smooth";
                         txtStatus.Foreground = new SolidColorBrush(Color.FromRgb(0x3C,0xE0,0xBD));
                     }
                 }

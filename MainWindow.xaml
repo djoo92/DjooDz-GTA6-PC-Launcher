@@ -379,7 +379,7 @@
                 <StackPanel Margin="12,10" VerticalAlignment="Center">
                   <TextBlock Text="⚡" FontSize="18" Foreground="#A78BFA" TextAlignment="Center"/>
                   <TextBlock Text="FAST" FontSize="13" FontWeight="Bold" Foreground="#F5F2FF" Margin="0,5,0,0" TextAlignment="Center"/>
-                  <TextBlock Text="~18–24 FPS" Foreground="#A78BFA" FontSize="10" Margin="0,1,0,0" TextAlignment="Center"/>
+                  <TextBlock Text="lowest load" Foreground="#A78BFA" FontSize="10" Margin="0,1,0,0" TextAlignment="Center"/>
                   <TextBlock Text="720p · FSR perf" Foreground="#AEC0E0" FontSize="10" Margin="0,5,0,0" TextAlignment="Center"/>
                 </StackPanel>
                 <Border x:Name="FastBadge" Style="{StaticResource Pill}" HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -395,7 +395,7 @@
                 <StackPanel Margin="12,10" VerticalAlignment="Center">
                   <TextBlock Text="⚖" FontSize="18" Foreground="#8B5CF6" TextAlignment="Center"/>
                   <TextBlock Text="BALANCED" FontSize="13" FontWeight="Bold" Foreground="#F5F2FF" Margin="0,5,0,0" TextAlignment="Center"/>
-                  <TextBlock Text="~12–16 FPS" Foreground="#8B5CF6" FontSize="10" Margin="0,1,0,0" TextAlignment="Center"/>
+                  <TextBlock Text="balanced load" Foreground="#8B5CF6" FontSize="10" Margin="0,1,0,0" TextAlignment="Center"/>
                   <TextBlock Text="720p · FSR bal" Foreground="#AEC0E0" FontSize="10" Margin="0,5,0,0" TextAlignment="Center"/>
                 </StackPanel>
                 <Border x:Name="BalBadge" Style="{StaticResource Pill}" HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -411,7 +411,7 @@
                 <StackPanel Margin="12,10" VerticalAlignment="Center">
                   <TextBlock Text="🖼" FontSize="18" Foreground="#C4A0FF" TextAlignment="Center"/>
                   <TextBlock Text="QUALITY" FontSize="13" FontWeight="Bold" Foreground="#F5F2FF" Margin="0,5,0,0" TextAlignment="Center"/>
-                  <TextBlock Text="~9–12 FPS" Foreground="#C4A0FF" FontSize="10" Margin="0,1,0,0" TextAlignment="Center"/>
+                  <TextBlock Text="higher detail" Foreground="#C4A0FF" FontSize="10" Margin="0,1,0,0" TextAlignment="Center"/>
                   <TextBlock Text="720p · draw 75%" Foreground="#AEC0E0" FontSize="10" Margin="0,5,0,0" TextAlignment="Center"/>
                 </StackPanel>
                 <Border x:Name="QualBadge" Style="{StaticResource Pill}" HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -776,7 +776,23 @@
                   <TextBlock Text="SERIES X" FontSize="12" FontWeight="Bold" Foreground="#C4BCE4" TextAlignment="Center" VerticalAlignment="Center"/>
                 </Button>
               </UniformGrid>
-              <TextBlock Text="Game directory: E:\GTA VI" Style="{StaticResource StatLabel}" Margin="0,12,0,0"/>
+              <Border Style="{StaticResource Card}" Padding="12,10" Margin="0,12,0,0">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="GAME DIRECTORY" Style="{StaticResource StatLabel}"/>
+                    <TextBlock x:Name="TxtGamePath" Text="—" Foreground="#C4BCE4" FontSize="10.5"
+                               TextTrimming="CharacterEllipsis" Margin="0,4,8,0"/>
+                  </StackPanel>
+                  <Button x:Name="BtnBrowseGame" Grid.Column="1" Content="BROWSE" Width="82" Height="34"
+                          Style="{StaticResource PresetCard}" Cursor="Hand"/>
+                </Grid>
+              </Border>
+              <TextBlock Text="An SSD may reduce streaming hitches; it will not necessarily raise average FPS."
+                         Foreground="#5E5478" FontSize="10" TextWrapping="Wrap" Margin="0,7,0,0"/>
               <TextBlock Text="DISPLAY" Style="{StaticResource StatLabel}" Margin="0,14,0,6"/>
               <ComboBox x:Name="CmbDisplay" Style="{StaticResource DarkCombo}" Height="36" Padding="10,0" Cursor="Hand"/>
               <TextBlock Text="The game window moves to the chosen screen after launch." Foreground="#5E5478" FontSize="10" Margin="0,6,0,0"/>
